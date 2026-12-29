@@ -425,6 +425,18 @@
     });
     pendWrap.hidden = pends.length === 0;
 
+    // 汽油格标上地区（数据里 province 字段），跟调价日期一起标出来
+    var oilCard = document.querySelector('.card[data-key="oil92"]');
+    if (oilCard){
+      var oilLab = oilCard.querySelector('.lab');
+      oilLab.textContent = '92# 汽油' + (data.province ? '（' + data.province + '）' : '');
+      if (data.oil_date){
+        var oilMeta = oilCard.querySelector('.ts');
+        if (oilMeta && data.oil92 !== null && data.oil92 !== undefined)
+          oilMeta.textContent = '调价 ' + data.oil_date;
+      }
+    }
+
     // 页头 / 页脚
     var qd = data.quote_date || '', qt = data.quote_time || '';
     el('sub').textContent = (qd ? qd + (qt ? ' ' + qt : '') : '') + (data.province ? ' · ' + data.province : '');
