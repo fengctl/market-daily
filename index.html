@@ -191,107 +191,154 @@
 (function terrain(){
   var cv = document.getElementById('terrain');
   var ctx = cv.getContext('2d', {alpha:true});
-  var LAYERS = 26, SEG = 60;
   var W = 0, H = 0, DPR = 1;
-  var px = null, py = null;            // 光标位置（CSS 像素）
+  var px = null, py = null;                      // 指针位置（CSS 像素）
+
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var glowOn = true, slowStreak = 0, frameNo = 0;
-  var run = !reduced, raf = 0;
+  var coarse  = window.matchMedia('(pointer: coarse)').matches;
+  var cores   = navigator.hardwareConcurrency || 4;
+  var mem     = navigator.deviceMemory || (coarse ? 2 : 8);
+  var narrow  = Math.min(window.innerWidth, window.innerHeight) < 820;
+
+  /* 性能分档：桌面 high 走全规格；手机 mid 砍掉 shadowBlur 换「双描边伪辉光」；
+     低端手机 low 再砍层数与段数、降到 15fps；reduced-motion 只画一帧。
+     想强制某一档：地址后面加 ?q=high / ?q=mid / ?q=low / ?q=static */
+  var TIERS = {
+    high:   {layers:26, seg:60, dprMax:2,   fps:60, glow:'shadow'},
+    mid:    {layers:26, seg:60, dprMax:1.5, fps:30, glow:'double'},
+    low:    {layers:14, seg:44, dprMax:1,   fps:15, glow:'none'},
+    static: {layers:26, seg:60, dprMax:1,   fps:0,  glow:'shadow'}
+  };
+  var forced = (location.search.match(/[?&]q=(high|mid|low|static)/) || [])[1];
+  var tierName = forced || (reduced ? 'static'
+      : (coarse || narrow) ? ((mem <= 2 || cores <= 4) ? 'low' : 'mid')
+      : 'high');
+  var T = TIERS[tierName];
+
+  var grads = [];       // 每层横向渐变，resize 时建一次，别每帧重造
+  var raf = 0, lastDraw = 0, costAvg = 0, downGraded = false, frames = 0, slowStreak = 0;
 
   function resize(){
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    DPR = Math.min(T.dprMax, window.devicePixelRatio || 1);
     W = cv.clientWidth || window.innerWidth;
     H = cv.clientHeight || window.innerHeight;
     cv.width = Math.round(W * DPR);
     cv.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    if (reduced) drawFrame(0, true);
+    grads = [];
+    for (var i = 0; i < 26; i++){
+      var hue = 185 + i * 2.4;
+      var g = ctx.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0,   'hsla(' + hue + ',85%,62%,0.06)');
+      g.addColorStop(0.5, 'hsla(' + hue + ',85%,62%,0.42)');
+      g.addColorStop(1,   'hsla(' + hue + ',85%,62%,0.06)');
+      grads.push(g);
+    }
+    if (T.fps === 0) drawFrame(0);          // static 档：只画这一帧
   }
 
-  function baseY(i){ return H * (0.80 - (i + 1) / LAYERS * 0.55); }
+  function baseY(i){ return H * (0.80 - (i + 1) / 26 * 0.55); }
 
-  // 单帧绘制。t 毫秒；glow 控制是否开 shadowBlur（辉光）
-  function drawFrame(t, glow){
+  function drawFrame(t){
     ctx.clearRect(0, 0, W, H);
-    var step = W / SEG;
+    var step = W / (T.seg || 60);
     var ph = t * 0.0008;
+    var n = T.layers || 26;
+    var spread = (n === 26) ? 1 : 25 / (n - 1);
 
-    for (var i = 0; i < LAYERS; i++){
-      var a = (i + 1) / LAYERS;                     // 0.038 → 1，幅度随层号递增
+    for (var k = 0; k < n; k++){
+      var i = (n === 26) ? k : Math.round(k * spread);   // 降档时按等距挑层
+      var a = (i + 1) / 26;
       var y0 = baseY(i);
       var A1 = 3 + 8 * a, A2 = 2 + 6 * a, A3 = 1.4 + 4.5 * a;
 
       ctx.beginPath();
-      for (var j = 0; j <= SEG; j++){
+      for (var j = 0; j <= T.seg; j++){
         var x = j * step;
         var y = y0
           + Math.sin(x * 0.009 + ph * 1.00 + i * 0.35) * A1
           + Math.sin(x * 0.017 - ph * 0.70 + i * 0.70) * A2
           + Math.sin(x * 0.031 + ph * 1.40 + i * 0.15) * A3;
 
-        if (px !== null){
+        if (px !== null){                     // 光标 190px 内向上顶起，最多 46px
           var dx = x - px, dy = y0 - py;
           var d = Math.sqrt(dx * dx + dy * dy);
           if (d < 190){
             var w = 1 - d / 190;
-            var f = w * w * (3 - 2 * w);            // smoothstep，靠近光标隆起更陡
-            y -= 46 * f;                            // 最多向上顶 46px
+            y -= 46 * (w * w * (3 - 2 * w));
           }
         }
         if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
 
-      var hue = 185 + i * 2.4;
-      var g = ctx.createLinearGradient(0, 0, W, 0);
-      g.addColorStop(0,    'hsla(' + hue + ',85%,62%,0.06)');
-      g.addColorStop(0.5,  'hsla(' + hue + ',85%,62%,0.42)');
-      g.addColorStop(1,    'hsla(' + hue + ',85%,62%,0.06)');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = ((i + 1) % 6 === 0) ? 1.9 : 1;
+      ctx.strokeStyle = grads[i] || grads[0];
+      var lw = ((i + 1) % 6 === 0) ? 1.9 : 1;
 
-      if (glow){
+      if (T.glow === 'shadow'){
+        ctx.lineWidth = lw;
         ctx.shadowBlur = 10;
-        ctx.shadowColor = 'hsla(' + hue + ',90%,60%,0.55)';
+        ctx.shadowColor = 'hsla(' + (185 + i * 2.4) + ',90%,60%,0.55)';
+        ctx.stroke();
+        ctx.shadowBlur = 0;                   // 画完立刻归零
+      } else if (T.glow === 'double'){
+        // 手机档：不碰 shadowBlur，用一层粗淡描边冒充辉光，只在 GPU 合成层拼命
+        ctx.lineWidth = lw * 3.4;
+        ctx.globalAlpha = 0.13;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      } else {
+        ctx.lineWidth = lw;
+        ctx.stroke();
       }
-      ctx.stroke();
-      ctx.shadowBlur = 0;                           // 画完立刻归零
     }
   }
 
-  var last = 0;
   function loop(now){
-    if (!last) last = now;
-    var dt = now - last; last = now;
-    frameNo++;
-
-    // 自适应降级：连续掉帧就隔帧关辉光，避免移动端 GPU 被 shadowBlur 拖死
-    if (dt > 11){ slowStreak++; } else if (slowStreak > 0){ slowStreak--; }
-    if (slowStreak > 6) glowOn = false;
-    else if (slowStreak === 0) glowOn = true;
-
-    drawFrame(now, glowOn);
     raf = requestAnimationFrame(loop);
+    var gap = T.fps ? (1000 / T.fps) : 1000;
+    if (now - lastDraw < gap - 2) return;      // 按档位限帧，手机不跑满 60
+
+    var t0 = performance.now();
+    drawFrame(now);
+    var cost = performance.now() - t0;
+    lastDraw = now;
+
+    costAvg = costAvg ? costAvg * 0.88 + cost * 0.12 : cost;
+
+    // 前 45 帧是加载期抖动，不参与判定；之后连续 40 帧偏慢才降一档（只降不升）
+    frames++;
+    if (frames > 45){
+      if (costAvg > 20){ slowStreak++; } else { slowStreak = 0; }
+      if (!downGraded && slowStreak > 40 && tierName !== 'low' && tierName !== 'static'){
+        downGraded = true;
+        slowStreak = 0;
+        tierName = (tierName === 'high') ? 'mid' : 'low';
+        T = TIERS[tierName];
+        resize();
+      }
+    }
   }
 
-  // 光标
-  function setPoint(x, y){ px = x; py = y; }
-  window.addEventListener('pointermove', function(e){ setPoint(e.clientX, e.clientY); }, {passive:true});
+  window.addEventListener('pointermove', function(e){ px = e.clientX; py = e.clientY; }, {passive:true});
   window.addEventListener('pointerleave', function(){ px = py = null; }, {passive:true});
   window.addEventListener('touchmove', function(e){
-    if (e.touches && e.touches[0]) setPoint(e.touches[0].clientX, e.touches[0].clientY);
+    if (e.touches && e.touches[0]){ px = e.touches[0].clientX; py = e.touches[0].clientY; }
   }, {passive:true});
   window.addEventListener('touchend', function(){ px = py = null; }, {passive:true});
 
   var rz;
-  window.addEventListener('resize', function(){ clearTimeout(rz); rz = setTimeout(resize, 120); });
+  window.addEventListener('resize', function(){ clearTimeout(rz); rz = setTimeout(resize, 150); });
   document.addEventListener('visibilitychange', function(){
     if (document.hidden){ cancelAnimationFrame(raf); raf = 0; }
-    else if (run && !raf){ last = 0; raf = requestAnimationFrame(loop); }
+    else if (T.fps > 0 && !raf){ lastDraw = 0; raf = requestAnimationFrame(loop); }
   });
 
   resize();
-  if (run) raf = requestAnimationFrame(loop);
-  else drawFrame(0, true);   // reduced-motion：只画一帧静态等高线
+  if (T.fps > 0) raf = requestAnimationFrame(loop);
+  // 调试用：控制台可看 __terrainTier
+  window.__terrainTier = function(){ return tierName; };
 })();
 
 /* ============================================================
