@@ -1,108 +1,435 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>日常行情</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>今日行情 · 实时</title>
 <style>
-  :root {
-    --bg: #111;
-    --card: #1c1c1e;
-    --line: #2c2c2e;
-    --text: #eee;
-    --muted: #9a9a9e;
-    --up: #ff453a;
-    --down: #30d158;
+  :root{
+    --bg:#050a0f;
+    --panel:rgba(9,18,24,.62);
+    --line:rgba(110,205,225,.14);
+    --txt:#e8f3f7;
+    --dim:#7d94a0;
+    --gold:#f5c86a;
+    --cyan:#5fd2e6;
+    --green:#57d99a;
+    --red:#ff6b6b;
   }
-  * { box-sizing: border-box; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: var(--bg); color: var(--text);
-    margin: 0; padding: 20px 16px 40px;
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--txt);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Noto Sans SC",system-ui,-apple-system,sans-serif;
+    font-variant-numeric:tabular-nums;
+    overflow-x:hidden;
   }
-  .wrap { max-width: 480px; margin: 0 auto; }
-  h1 { font-size: 18px; margin: 0 0 4px; }
-  .sub { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
-  .card {
-    background: var(--card); border-radius: 14px;
-    padding: 6px 16px; margin-bottom: 12px;
+  /* 背景：发光等高线地形 */
+  #terrain{
+    position:fixed; inset:0; width:100%; height:100%;
+    display:block; z-index:0;
+    background:
+      radial-gradient(120% 90% at 50% 8%, rgba(20,80,100,.28) 0%, rgba(5,10,15,0) 62%),
+      linear-gradient(180deg,#050a0f 0%,#03070a 70%,#050a0f 100%);
   }
-  .row {
-    display: flex; justify-content: space-between; align-items: baseline;
-    padding: 10px 0; border-bottom: 1px solid var(--line);
+  /* 压暗罩：把等高线的辉光压在内容后面，保证字始终看得清 */
+  #scrim{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(74% 46% at 50% 24%, rgba(3,7,10,.58) 0%, rgba(3,7,10,.26) 48%, rgba(3,7,10,0) 80%),
+      linear-gradient(180deg, rgba(3,7,10,.24) 0%, rgba(3,7,10,.02) 46%, rgba(3,7,10,.30) 100%);
   }
-  .row:last-child { border-bottom: none; }
-  .name { color: var(--muted); font-size: 14px; }
-  .val { font-weight: 600; font-size: 20px; }
-  .unit { color: var(--muted); font-size: 12px; font-weight: 400; }
-  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
-  .err { color: var(--up); font-size: 13px; margin: 10px 0; }
+  .wrap{
+    position:relative; z-index:1;
+    max-width:1020px; margin:0 auto;
+    padding:calc(26px + env(safe-area-inset-top)) 18px calc(34px + env(safe-area-inset-bottom));
+  }
+
+  /* ===== 页头 ===== */
+  header{display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap}
+  h1{
+    margin:0; font-size:clamp(22px,4.6vw,29px); letter-spacing:.16em; font-weight:800;
+    background:linear-gradient(92deg,#fff2cf 0%,var(--gold) 45%,#b8892f 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 16px rgba(245,200,106,.18));
+  }
+  .sub{margin-top:7px; font-size:clamp(11.5px,2.9vw,12.5px); color:#8fa9b4; letter-spacing:.08em}
+  .chips{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
+  .chip{
+    display:inline-flex; align-items:center; gap:6px;
+    padding:5px 10px; border-radius:999px; font-size:11.5px;
+    color:#a8c2cd; border:1px solid var(--line); background:rgba(9,18,24,.6);
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+  .dot.off{background:#5b6b73;box-shadow:none}
+
+  /* ===== 主数值卡 ===== */
+  .hero{
+    margin-top:22px;
+    display:grid; grid-template-columns:repeat(4,1fr); gap:12px;
+  }
+  .card{
+    position:relative; overflow:hidden;
+    padding:16px 16px 14px; border-radius:16px;
+    background:var(--panel); border:1px solid var(--line);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    transition:transform .18s ease, border-color .18s ease;
+  }
+  .card:after{
+    content:""; position:absolute; left:0; right:0; top:0; height:1px;
+    background:linear-gradient(90deg,transparent,rgba(120,215,235,.35),transparent);
+  }
+  .card .lab{font-size:12px; color:#95b3be; letter-spacing:.1em}
+  .card .val{
+    margin-top:10px; font-size:clamp(24px,5.4vw,31px); font-weight:700; line-height:1.04;
+    letter-spacing:-.01em; color:var(--gold);
+    text-shadow:0 0 18px rgba(245,200,106,.22);
+    word-break:break-all;
+  }
+  .card .val .u{font-size:12px; font-weight:400; color:#7f97a2; margin-left:5px; letter-spacing:.02em}
+  .card .meta{margin-top:9px; font-size:11px; color:#6d8590; display:flex; align-items:center; gap:6px}
+  .card.c-cyan .val{color:var(--cyan); text-shadow:0 0 18px rgba(95,210,230,.22)}
+  .card.c-green .val{color:var(--green); text-shadow:0 0 18px rgba(87,217,154,.2)}
+  .card.c-white .val{color:#e8f3f7}
+  .card.stale .val{color:#7b8b93; text-shadow:none}
+  .card.stale{opacity:.72}
+
+  /* ===== 次行 ===== */
+  .grid2{margin-top:12px; display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+  .mini .val{font-size:clamp(19px,3.6vw,23px)}
+  .mini{padding:13px 14px 12px}
+
+  /* ===== 待接入 ===== */
+  .pending{margin-top:18px}
+  .sec-title{
+    font-size:12px; letter-spacing:.16em; color:#7d94a0; margin:0 0 10px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .sec-title:after{content:""; flex:1; height:1px; background:linear-gradient(90deg,rgba(110,205,225,.18),transparent)}
+  .plist{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .pitem{
+    padding:11px 13px; border-radius:12px; font-size:12.5px;
+    border:1px dashed rgba(110,205,225,.16); background:rgba(9,18,24,.38); color:#8ba3ad;
+    display:flex; justify-content:space-between; gap:8px; align-items:center;
+  }
+  .pitem b{color:#b9cdd5; font-weight:500}
+  .pitem .no{font-size:11px; color:#5d757f}
+
+  /* ===== 页脚 ===== */
+  footer{
+    margin-top:22px; padding-top:14px; border-top:1px solid rgba(110,205,225,.1);
+    font-size:11.5px; color:#5f767f; line-height:1.9;
+  }
+  footer code{color:#8fb3bf; background:rgba(110,205,225,.07); padding:1px 5px; border-radius:4px; font-size:11px}
+  .bar{display:flex; align-items:center; gap:8px; margin-top:10px}
+  .bar i{height:2px; flex:1; border-radius:2px; background:rgba(110,205,225,.12); overflow:hidden; position:relative}
+  .bar i:after{content:""; position:absolute; left:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg,rgba(95,210,230,.1),var(--cyan)); transition:width .9s linear}
+
+  @media (min-width:861px){
+    .wrap{min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding-top:36px; padding-bottom:36px}
+  }
+  @media (max-width:860px){
+    .hero{grid-template-columns:repeat(2,1fr)}
+    .grid2{grid-template-columns:repeat(2,1fr)}
+    .plist{grid-template-columns:repeat(2,1fr)}
+    h1{font-size:22px}
+    .card .val{font-size:26px}
+    .mini .val{font-size:20px}
+  }
+  @media (max-width:420px){
+    .hero,.grid2,.plist{grid-template-columns:1fr 1fr}
+    .card .val{font-size:23px}
+    .wrap{padding-left:14px; padding-right:14px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .card{transition:none}
+  }
 </style>
 </head>
 <body>
+<canvas id="terrain" aria-hidden="true"></canvas>
+<div id="scrim"></div>
+
 <div class="wrap">
-  <h1>今日行情</h1>
-  <div class="sub" id="updated">加载中…</div>
-  <div id="err" class="err"></div>
+  <header>
+    <div>
+      <h1>今日行情</h1>
+      <div class="sub" id="sub">—</div>
+    </div>
+    <div class="chips">
+      <span class="chip"><i class="dot" id="liveDot"></i><span id="liveTxt">等待数据</span></span>
+      <span class="chip" id="clockChip">--:--:--</span>
+    </div>
+  </header>
 
-  <div class="card">
-    <div class="row"><span class="name">黄金（工行参考/估算）</span><span class="val"><span id="gold">—</span> <span class="unit">元/克</span></span></div>
-    <div class="row"><span class="name">白银（工行参考/估算）</span><span class="val"><span id="silver">—</span> <span class="unit">元/克</span></span></div>
-    <div class="row" id="bar-row" style="display:none;"><span class="name">如意金条</span><span class="val"><span id="bar">—</span> <span class="unit">元/克</span></span></div>
-  </div>
+  <section class="hero" id="hero"></section>
+  <section class="grid2" id="grid2"></section>
 
-  <div class="card">
-    <div class="row"><span class="name" id="oil-name">92# 汽油</span><span class="val"><span id="oil92">—</span> <span class="unit">元/升</span></span></div>
-    <div class="row"><span class="name">下次调价</span><span class="val" style="font-size:15px;"><span id="next_oil">—</span></span></div>
-  </div>
+  <section class="pending" id="pendingWrap" hidden>
+    <h2 class="sec-title">待推送</h2>
+    <div class="plist" id="pending"></div>
+  </section>
 
-  <div class="card">
-    <div class="row"><span class="name">美元/人民币</span><span class="val"><span id="fx">—</span></span></div>
-    <div class="row"><span class="name">5年期LPR</span><span class="val"><span id="lpr5y">—</span>%</span></div>
-  </div>
-
-  <div class="hint">
-    国际金 <span id="xau">—</span> 美元/盎司 · 国际银 <span id="xag">—</span> 美元/盎司
-  </div>
+  <footer>
+    <div id="footNote">数据文件 <code>market.json</code> · 每 30 秒自动重取</div>
+    <div id="footSrc">—</div>
+    <div class="bar"><i><b id="prog"></b></i><span id="progTxt">30s</span></div>
+  </footer>
 </div>
 
 <script>
-function setText(id, v) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = (v === null || v === undefined || v === "") ? "—" : v;
-}
+/* ============================================================
+   一、发光等高线地形背景（Canvas）
+   规格：26 层 · 每层 60 段 · i 层基线 y=H*(0.80-(i+1)/26*0.55)
+        三路正弦 波长 0.009/0.017/0.031，幅度随层号递增
+        整体漂移 t*0.0008；光标 190px 内把曲线向上顶最多 46px
+        横向渐变描边 alpha 0.06→0.42→0.06，色相 185+i*2.4，每 6 层 1.9px
+        描边时 shadowBlur=10 做辉光，画完立即归零
+   ============================================================ */
+(function terrain(){
+  var cv = document.getElementById('terrain');
+  var ctx = cv.getContext('2d', {alpha:true});
+  var LAYERS = 26, SEG = 60;
+  var W = 0, H = 0, DPR = 1;
+  var px = null, py = null;            // 光标位置（CSS 像素）
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var glowOn = true, slowStreak = 0, frameNo = 0;
+  var run = !reduced, raf = 0;
 
-async function load() {
-  try {
-    const res = await fetch("market.json?t=" + Date.now(), { cache: "no-store" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const d = await res.json();
-
-    setText("gold", d.gold);
-    setText("silver", d.silver);
-    if (d.bar !== null && d.bar !== undefined) {
-      document.getElementById("bar-row").style.display = "flex";
-      setText("bar", d.bar);
-    }
-    setText("oil92", d.oil92);
-    setText("next_oil", d.next_oil);
-    setText("fx", d.fx);
-    setText("lpr5y", d.lpr5y);
-    setText("xau", d.intl_gold_usd_oz);
-    setText("xag", d.intl_silver_usd_oz);
-
-    document.getElementById("oil-name").textContent =
-      "92# 汽油" + (d.province ? "（" + d.province + "）" : "");
-    document.getElementById("updated").textContent =
-      "更新于 " + (d.updated || "未知");
-    document.getElementById("err").textContent = "";
-  } catch (e) {
-    document.getElementById("err").textContent = "数据加载失败：" + e.message;
+  function resize(){
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth || window.innerWidth;
+    H = cv.clientHeight || window.innerHeight;
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (reduced) drawFrame(0, true);
   }
-}
 
-load();
-setInterval(load, 5 * 60 * 1000); // 页面开着时每5分钟刷新一次
+  function baseY(i){ return H * (0.80 - (i + 1) / LAYERS * 0.55); }
+
+  // 单帧绘制。t 毫秒；glow 控制是否开 shadowBlur（辉光）
+  function drawFrame(t, glow){
+    ctx.clearRect(0, 0, W, H);
+    var step = W / SEG;
+    var ph = t * 0.0008;
+
+    for (var i = 0; i < LAYERS; i++){
+      var a = (i + 1) / LAYERS;                     // 0.038 → 1，幅度随层号递增
+      var y0 = baseY(i);
+      var A1 = 3 + 8 * a, A2 = 2 + 6 * a, A3 = 1.4 + 4.5 * a;
+
+      ctx.beginPath();
+      for (var j = 0; j <= SEG; j++){
+        var x = j * step;
+        var y = y0
+          + Math.sin(x * 0.009 + ph * 1.00 + i * 0.35) * A1
+          + Math.sin(x * 0.017 - ph * 0.70 + i * 0.70) * A2
+          + Math.sin(x * 0.031 + ph * 1.40 + i * 0.15) * A3;
+
+        if (px !== null){
+          var dx = x - px, dy = y0 - py;
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if (d < 190){
+            var w = 1 - d / 190;
+            var f = w * w * (3 - 2 * w);            // smoothstep，靠近光标隆起更陡
+            y -= 46 * f;                            // 最多向上顶 46px
+          }
+        }
+        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+
+      var hue = 185 + i * 2.4;
+      var g = ctx.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0,    'hsla(' + hue + ',85%,62%,0.06)');
+      g.addColorStop(0.5,  'hsla(' + hue + ',85%,62%,0.42)');
+      g.addColorStop(1,    'hsla(' + hue + ',85%,62%,0.06)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = ((i + 1) % 6 === 0) ? 1.9 : 1;
+
+      if (glow){
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = 'hsla(' + hue + ',90%,60%,0.55)';
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;                           // 画完立刻归零
+    }
+  }
+
+  var last = 0;
+  function loop(now){
+    if (!last) last = now;
+    var dt = now - last; last = now;
+    frameNo++;
+
+    // 自适应降级：连续掉帧就隔帧关辉光，避免移动端 GPU 被 shadowBlur 拖死
+    if (dt > 11){ slowStreak++; } else if (slowStreak > 0){ slowStreak--; }
+    if (slowStreak > 6) glowOn = false;
+    else if (slowStreak === 0) glowOn = true;
+
+    drawFrame(now, glowOn);
+    raf = requestAnimationFrame(loop);
+  }
+
+  // 光标
+  function setPoint(x, y){ px = x; py = y; }
+  window.addEventListener('pointermove', function(e){ setPoint(e.clientX, e.clientY); }, {passive:true});
+  window.addEventListener('pointerleave', function(){ px = py = null; }, {passive:true});
+  window.addEventListener('touchmove', function(e){
+    if (e.touches && e.touches[0]) setPoint(e.touches[0].clientX, e.touches[0].clientY);
+  }, {passive:true});
+  window.addEventListener('touchend', function(){ px = py = null; }, {passive:true});
+
+  var rz;
+  window.addEventListener('resize', function(){ clearTimeout(rz); rz = setTimeout(resize, 120); });
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden){ cancelAnimationFrame(raf); raf = 0; }
+    else if (run && !raf){ last = 0; raf = requestAnimationFrame(loop); }
+  });
+
+  resize();
+  if (run) raf = requestAnimationFrame(loop);
+  else drawFrame(0, true);   // reduced-motion：只画一帧静态等高线
+})();
+
+/* ============================================================
+   二、前端取数与渲染（只读 market.json，不碰后端）
+   ============================================================ */
+(function market(){
+  var REFRESH = 30000;                      // 30 秒
+  var HERO_KEYS = ['gold_au', 'silver', 'intl_gold_usd_oz', 'intl_silver_usd_oz'];
+  var MID_KEYS  = ['gold', 'fx'];
+  var PEND_KEYS = ['bar', 'oil92', 'next_oil', 'lpr5y'];
+
+  var META = {
+    gold_au:{label:'黄金 Au99.99', unit:'元/克', dec:2, cls:'',        unitIn:'元/克'},
+    silver:{label:'白银 Ag(T+D)',  unit:'元/克', dec:2, cls:'c-white', unitIn:'元/克'},
+    intl_gold_usd_oz:{label:'国际金价', unit:'$/oz', dec:2, cls:'',    unitIn:'美元/盎司'},
+    intl_silver_usd_oz:{label:'国际银价', unit:'$/oz', dec:2, cls:'c-white', unitIn:'美元/盎司'},
+    gold:{label:'黄金 基准价', unit:'元/克', dec:2, cls:''},
+    fx:{label:'美元兑人民币', unit:'', dec:4, cls:'c-cyan'},
+    bar:{label:'金条', unit:'元/克', dec:2, cls:''},
+    oil92:{label:'92# 汽油', unit:'元/升', dec:2},
+    next_oil:{label:'下次调价', unit:'', dec:0},
+    lpr5y:{label:'5 年期 LPR', unit:'%', dec:2}
+  };
+
+  var el = function(id){ return document.getElementById(id); };
+  var hero = el('hero'), grid2 = el('grid2'), pend = el('pending'), pendWrap = el('pendingWrap');
+
+  function card(key, extraCls){
+    var m = META[key] || {label:key, unit:'', dec:2};
+    var d = document.createElement('div');
+    d.className = 'card ' + (extraCls || '') + (m.cls ? ' ' + m.cls : '');
+    d.dataset.key = key;
+    d.innerHTML =
+      '<div class="lab">' + m.label + '</div>' +
+      '<div class="val"><span class="n">—</span>' + (m.unitIn ? '<span class="u">' + m.unitIn + '</span>' : '') + '</div>' +
+      '<div class="meta"><i class="dot off"></i><span class="ts">等待推送</span></div>';
+    return d;
+  }
+
+  HERO_KEYS.forEach(function(k){ hero.appendChild(card(k)); });
+  MID_KEYS.forEach(function(k){ var c = card(k, 'mini'); grid2.appendChild(c); });
+
+  function render(data){
+    var anyOk = false;
+    HERO_KEYS.concat(MID_KEYS).forEach(function(k){
+      var node = document.querySelector('.card[data-key="' + k + '"]');
+      if (!node) return;
+      var m = META[k], v = data[k];
+      var num = node.querySelector('.n'), ts = node.querySelector('.ts'), dot = node.querySelector('.dot');
+      var stale = data[k + '_stale'] === true || v === null || v === undefined;
+      if (v === null || v === undefined){
+        num.textContent = '待推送';
+        node.classList.add('stale');
+        ts.textContent = '暂无数据'; dot.className = 'dot off';
+        node.style.display = 'none';          // 没有值的卡直接收起，不占版面
+        return;
+      }
+      node.style.display = '';
+      num.textContent = Number(v).toFixed(m.dec);
+      node.classList.toggle('stale', stale);
+      var t = data[k + '_ts'] || '';
+      ts.textContent = stale ? ('旧值 · ' + (t || '—')) : ('更新 ' + (t || data.updated || '—'));
+      dot.className = 'dot' + (stale ? ' off' : '');
+      if (!stale) anyOk = true;
+    });
+
+    // 待推送区
+    var pends = PEND_KEYS.filter(function(k){ return data[k] === null || data[k] === undefined; });
+    pend.innerHTML = '';
+    pends.forEach(function(k){
+      var d = document.createElement('div');
+      d.className = 'pitem';
+      d.innerHTML = '<b>' + (META[k] ? META[k].label : k) + '</b><span class="no">未接入</span>';
+      pend.appendChild(d);
+    });
+    pendWrap.hidden = pends.length === 0;
+
+    // 页头 / 页脚
+    var qd = data.quote_date || '', qt = data.quote_time || '';
+    el('sub').textContent = (qd ? qd + (qt ? ' ' + qt : '') : '') + (data.province ? ' · ' + data.province : '');
+    el('footSrc').textContent = data.source || '';
+    el('footNote').innerHTML = '数据文件 <code>market.json</code> · 每 30 秒自动重取 · 最后写入 ' + (data.updated || '—');
+
+    var dot2 = el('liveDot'), txt = el('liveTxt');
+    if (anyOk){
+      dot2.className = 'dot'; txt.textContent = data.sample ? '样例数据' : '实时 · ' + (data.updated || '');
+    } else {
+      dot2.className = 'dot off'; txt.textContent = '无实时数据';
+    }
+  }
+
+  var tick = 0, timer = null, sec = 0;
+
+  function countdown(){
+    sec++;
+    var left = Math.max(0, Math.round(REFRESH / 1000 - sec));
+    el('progTxt').textContent = left + 's';
+    var b = el('prog');
+    if (b) b.style.width = Math.min(100, sec / (REFRESH / 1000) * 100) + '%';
+    var now = new Date();
+    el('clockChip').textContent = ('0' + now.getHours()).slice(-2) + ':' +
+      ('0' + now.getMinutes()).slice(-2) + ':' + ('0' + now.getSeconds()).slice(-2);
+  }
+  timer = setInterval(countdown, 1000);
+  countdown();
+
+  var SNAPSHOT = {
+    gold:777.94, gold_au:779.46, silver:9.11, fx:6.6735,
+    intl_gold_usd_oz:3617.12, intl_silver_usd_oz:42.44,
+    province:'湖北', quote_date:'2026-12-29', quote_time:'14:33:54',
+    updated:'2026-12-29 14:34', source:'树莓派抓取 · 新浪行情',
+    gold_au_ts:'2026-12-29 14:34', silver_ts:'2026-12-29 14:34',
+    fx_ts:'2026-12-29 14:34', intl_gold_usd_oz_ts:'2026-12-29 14:34',
+    intl_silver_usd_oz_ts:'2026-12-29 14:34', bar:null, oil92:null, next_oil:null, lpr5y:null
+  };
+
+  function load(){
+    tick++;
+    sec = 0;
+    el('prog').style.width = '0%';
+    var url = 'market.json?t=' + Date.now() + '&n=' + tick;
+    fetch(url, {cache:'no-store'})
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(d){ render(d); })
+      .catch(function(){
+        // 取不到 market.json（例如在预览环境里打开）就退回内置快照，并明确标注非实时
+        render(SNAPSHOT);
+        var dot2 = el('liveDot'); dot2.className = 'dot off';
+        el('liveTxt').textContent = '快照 · 非实时';
+        el('footNote').innerHTML = '未取到 <code>market.json</code>，当前显示内置快照（2026-12-29 14:34）';
+      });
+  }
+  load();
+  setInterval(load, REFRESH);
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden) load();
+  });
+})();
 </script>
 </body>
 </html>
