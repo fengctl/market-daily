@@ -300,8 +300,9 @@
 (function market(){
   var REFRESH = 30000;                      // 30 秒
   var HERO_KEYS = ['gold_au', 'silver', 'intl_gold_usd_oz', 'intl_silver_usd_oz'];
-  var MID_KEYS  = ['gold', 'fx'];
-  var PEND_KEYS = ['bar', 'oil92', 'next_oil', 'lpr5y'];
+  var MID_KEYS  = ['gold', 'fx', 'oil92'];
+  var ALWAYS    = {oil92:true};        // 这几个即使没值也留在主区，显示「—」（跟旧版一致）
+  var PEND_KEYS = ['bar', 'next_oil', 'lpr5y'];
 
   var META = {
     gold_au:{label:'黄金 Au99.99', unit:'元/克', dec:2, cls:'',        unitIn:'元/克'},
@@ -343,6 +344,14 @@
       var num = node.querySelector('.n'), ts = node.querySelector('.ts'), dot = node.querySelector('.dot');
       var stale = data[k + '_stale'] === true || v === null || v === undefined;
       if (v === null || v === undefined){
+        if (ALWAYS[k]){
+          // 页面固定留这一格（如92#汽油），没值就显示「—」，跟旧版观感一致
+          num.textContent = '—';
+          node.classList.add('stale');
+          node.style.display = '';
+          ts.textContent = '未推送'; dot.className = 'dot off';
+          return;
+        }
         num.textContent = '待推送';
         node.classList.add('stale');
         ts.textContent = '暂无数据'; dot.className = 'dot off';
