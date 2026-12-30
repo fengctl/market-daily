@@ -1,12 +1,12 @@
 {
  "at": "2026-12-30 17:47",
- "ok": false,
+ "ok": true,
  "phase": "afterclose",
- "reason": "日志: 命中 1 行：market_push_20261230.log: 2026-12-30 10:07:31 [10:07:31] ERROR http://10.255.255.1/smoke.json -> TIMEOUT 无应答 (阈值=10000ms, 实等=10115ms, re",
+ "reason": "",
  "checks": {
   "data": true,
   "page": true,
-  "log": false,
+  "log": true,
   "token": true
  },
  "actions": [],
