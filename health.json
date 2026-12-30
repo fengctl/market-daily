@@ -1,12 +1,12 @@
 {
- "at": "2026-12-30 09:58",
- "ok": true,
- "phase": "intraday",
- "reason": "",
+ "at": "2026-12-30 11:35",
+ "ok": false,
+ "phase": "noon",
+ "reason": "日志: 命中 3 行：market_cron.log: [push] gold_7d.json 已提交 4014d89f",
  "checks": {
   "data": true,
   "page": true,
-  "log": true,
+  "log": false,
   "token": true
  },
  "actions": [],
