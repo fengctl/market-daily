@@ -503,12 +503,14 @@
   timer = setInterval(countdown, 1000);
   countdown();
 
-  // 两个源：本站 market.json（GitHub Pages）+ 仓库 raw（Pages 挂了也能取）
+  // 四个源：本站 market.json（GitHub Pages）→ jsDelivr 两个节点 → 仓库 raw（国内常被墙，留最后）
   var SOURCES = [
     function(){ return 'market.json?t=' + Date.now() + '&n=' + (++tick); },
+    function(){ return 'https://fastly.jsdelivr.net/gh/fengctl/market-daily@main/market.json?t=' + Date.now(); },
+    function(){ return 'https://gcore.jsdelivr.net/gh/fengctl/market-daily@main/market.json?t=' + Date.now(); },
     function(){ return 'https://raw.githubusercontent.com/fengctl/market-daily/main/market.json?t=' + Date.now(); }
   ];
-  var RETRY = 3, GAP = 1500, TIMEOUT = 5000;
+  var RETRY = 3, GAP = 1500, TIMEOUT = 4000;
 
   function fetchJson(u){
     var ctl = new AbortController();
