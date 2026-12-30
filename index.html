@@ -175,6 +175,7 @@
   <footer>
     <div id="footNote">数据文件 <code>market.json</code> · 每 30 秒自动重取</div>
     <div id="footSrc">—</div>
+    <div id="footCheck" style="color:#8b98a9">最近巡检 —</div>
     <div class="bar"><i><b id="prog"></b></i><span id="progTxt">30s</span></div>
   </footer>
 </div>
@@ -373,21 +374,12 @@
      ============================================================ */
   /* SNAPSHOT-BEGIN */
   var SNAPSHOT = {
-    "gold": 762.86,
-    "gold_au": 764.32,
-    "silver": 8.83,
-    "fx": 6.6655,
-    "intl_gold_usd_oz": 3548.96,
-    "intl_silver_usd_oz": 41.21,
-    "oil92": 7.81,
-    "bar": null,
-    "next_oil": "下次调价窗口以发改委公告为准（每 10 个工作日一调）",
-    "lpr5y": null,
-    "province": "湖北",
-    "oil_date": "2026-12-30",
-    "quote_date": "2026-12-30",
-    "quote_time": "09:45:01",
-    "updated": "2026-12-30 09:45",
+    "gold": 760.88, "gold_au": 762.22, "silver": 8.79, "fx": 6.6708,
+    "intl_gold_usd_oz": 3538.71, "intl_silver_usd_oz": 40.99,
+    "oil92": 7.81, "bar": null, "next_oil": null, "lpr5y": null,
+    "province": "湖北", "oil_date": "2026-12-30",
+    "quote_date": "2026-12-30", "quote_time": "09:30:02",
+    "updated": "2026-12-30 09:30",
     "source": "树莓派抓取 · 新浪行情 + 汽车之家油价"
   };
   /* SNAPSHOT-END */
@@ -570,6 +562,29 @@
 
   load();
   setInterval(load, REFRESH);
+
+  // 底部那行「最近巡检 12-30 09:45 正常」：读树莓派 check_market.py 推上来的 health.json
+  function renderCheck(h){
+    var box = el('footCheck');
+    if (!box) return;
+    if (!h || !h.at){ box.style.color = '#8b98a9'; box.textContent = '最近巡检 —'; return; }
+    if (h.ok){
+      box.style.color = '#7dd3c0';
+      box.textContent = '最近巡检 ' + h.at + ' 正常（数据/页面/日志/凭据 四项全过）';
+    } else {
+      box.style.color = '#e8913e';
+      box.textContent = '最近巡检 ' + h.at + ' 异常：' + (h.reason || '见树莓派 logs/check_market.log');
+    }
+  }
+  async function loadHealth(){
+    try {
+      var r = await fetch('health.json?t=' + Date.now(), {cache:'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      renderCheck(await r.json());
+    } catch (e) { renderCheck(null); }
+  }
+  loadHealth();
+  setInterval(loadHealth, 10 * 60 * 1000);
   document.addEventListener('visibilitychange', function(){
     if (!document.hidden) load();
   });
