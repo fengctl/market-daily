@@ -367,6 +367,22 @@
   var el = function(id){ return document.getElementById(id); };
   var hero = el('hero'), grid2 = el('grid2'), pend = el('pending'), pendWrap = el('pendingWrap');
 
+  /* ============================================================
+     内置快照：取数全失败时兜底用，由 market_push.py 每周用
+     「最近一次成功快照」自动重写这一段，手改无效（会被覆盖）。
+     ============================================================ */
+  /* SNAPSHOT-BEGIN */
+  var SNAPSHOT = {
+    "gold": 760.88, "gold_au": 762.22, "silver": 8.79, "fx": 6.6708,
+    "intl_gold_usd_oz": 3538.71, "intl_silver_usd_oz": 40.99,
+    "oil92": 7.81, "bar": null, "next_oil": null, "lpr5y": null,
+    "province": "湖北", "oil_date": "2026-12-30",
+    "quote_date": "2026-12-30", "quote_time": "09:30:02",
+    "updated": "2026-12-30 09:30",
+    "source": "树莓派抓取 · 新浪行情 + 汽车之家油价"
+  };
+  /* SNAPSHOT-END */
+
   function card(key, extraCls){
     var m = META[key] || {label:key, unit:'', dec:2};
     var d = document.createElement('div');
@@ -374,25 +390,32 @@
     d.dataset.key = key;
     d.innerHTML =
       '<div class="lab">' + m.label + '</div>' +
-      '<div class="val"><span class="n">—</span>' + (m.unitIn ? '<span class="u">' + m.unitIn + '</span>' : '') + '</div>' +
-      '<div class="meta"><i class="dot off"></i><span class="ts">等待推送</span></div>';
+      '<div class="val"><span class="n">获取中…</span>' + (m.unitIn ? '<span class="u">' + m.unitIn + '</span>' : '') + '</div>' +
+      '<div class="meta"><i class="dot off"></i><span class="ts">正在获取</span></div>';
+    d.classList.add('stale');
     return d;
   }
 
   HERO_KEYS.forEach(function(k){ hero.appendChild(card(k)); });
   MID_KEYS.forEach(function(k){ var c = card(k, 'mini'); grid2.appendChild(c); });
 
-  function render(data){
+  function shortTs(t){
+    if (!t) return '—';
+    var s = String(t);
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/);
+    return m ? (Number(m[2]) + '-' + m[3] + ' ' + m[4]) : s;
+  }
+
+  // mode: live=今日数据  stale=数据不是今天的  snap=取数失败用的内置快照
+  function render(data, mode){
     var anyOk = false;
     HERO_KEYS.concat(MID_KEYS).forEach(function(k){
       var node = document.querySelector('.card[data-key="' + k + '"]');
       if (!node) return;
       var m = META[k], v = data[k];
       var num = node.querySelector('.n'), ts = node.querySelector('.ts'), dot = node.querySelector('.dot');
-      var stale = data[k + '_stale'] === true || v === null || v === undefined;
       if (v === null || v === undefined){
         if (ALWAYS[k]){
-          // 页面固定留这一格（如92#汽油），没值就显示「—」，跟旧版观感一致
           num.textContent = '—';
           node.classList.add('stale');
           node.style.display = '';
@@ -407,9 +430,12 @@
       }
       node.style.display = '';
       num.textContent = Number(v).toFixed(m.dec);
+      var stale = mode !== 'live' || data[k + '_stale'] === true;
       node.classList.toggle('stale', stale);
-      var t = data[k + '_ts'] || '';
-      ts.textContent = stale ? ('旧值 · ' + (t || '—')) : ('更新 ' + (t || data.updated || '—'));
+      var t = data[k + '_ts'] || data.updated || '';
+      if (mode === 'snap')      ts.textContent = '快照 · ' + shortTs(data.updated);
+      else if (stale)           ts.textContent = '上次 ' + shortTs(t);
+      else                      ts.textContent = '更新 ' + ((t && String(t).length > 10) ? String(t).slice(11, 16) : shortTs(t));
       dot.className = 'dot' + (stale ? ' off' : '');
       if (!stale) anyOk = true;
     });
@@ -440,18 +466,28 @@
     // 页头 / 页脚
     var qd = data.quote_date || '', qt = data.quote_time || '';
     el('sub').textContent = (qd ? qd + (qt ? ' ' + qt : '') : '') + (data.province ? ' · ' + data.province : '');
-    el('footSrc').textContent = data.source || '';
-    el('footNote').innerHTML = '数据文件 <code>market.json</code> · 每 30 秒自动重取 · 最后写入 ' + (data.updated || '—');
 
     var dot2 = el('liveDot'), txt = el('liveTxt');
-    if (anyOk){
-      dot2.className = 'dot'; txt.textContent = data.sample ? '样例数据' : '实时 · ' + (data.updated || '');
+    if (mode === 'live'){
+      el('footSrc').textContent = data.source || '';
+      el('footNote').innerHTML = '数据文件 <code>market.json</code> · 每 30 秒自动重取 · 最后写入 ' + (data.updated || '—');
+      dot2.className = 'dot';
+      txt.textContent = '实时 · ' + (data.updated || '');
+    } else if (mode === 'stale'){
+      el('footSrc').textContent = data.source || '';
+      el('footNote').innerHTML = '数据未更新：最新一份是 <b>' + (data.updated || '—') + '</b>（数据日期 ' + (qd || '—') + '），每 30 秒仍在重取';
+      dot2.className = 'dot off';
+      txt.textContent = '数据未更新 · 上次 ' + (data.updated || '—');
     } else {
-      dot2.className = 'dot off'; txt.textContent = '无实时数据';
+      el('footSrc').textContent = '内置快照（' + (SNAPSHOT.source || '') + '）';
+      el('footNote').innerHTML = '取数失败（每源重试 3 次仍失败）· 当前显示内置快照，最后成功 <b>' + (SNAPSHOT.updated || '—') + '</b>';
+      dot2.className = 'dot off';
+      txt.textContent = '取数失败 · 最后成功 ' + (SNAPSHOT.updated || '—');
     }
+    el('liveTxt').title = anyOk ? '' : '当前显示的不是实时值';
   }
 
-  var tick = 0, timer = null, sec = 0;
+  var tick = 0, timer = null, sec = 0, loading = false;
 
   function countdown(){
     sec++;
@@ -466,32 +502,63 @@
   timer = setInterval(countdown, 1000);
   countdown();
 
-  var SNAPSHOT = {
-    gold:777.94, gold_au:779.46, silver:9.11, fx:6.6735,
-    intl_gold_usd_oz:3617.12, intl_silver_usd_oz:42.44,
-    province:'湖北', quote_date:'2026-12-29', quote_time:'14:33:54',
-    updated:'2026-12-29 14:34', source:'树莓派抓取 · 新浪行情',
-    gold_au_ts:'2026-12-29 14:34', silver_ts:'2026-12-29 14:34',
-    fx_ts:'2026-12-29 14:34', intl_gold_usd_oz_ts:'2026-12-29 14:34',
-    intl_silver_usd_oz_ts:'2026-12-29 14:34', bar:null, oil92:null, next_oil:null, lpr5y:null
-  };
+  // 两个源：本站 market.json（GitHub Pages）+ 仓库 raw（Pages 挂了也能取）
+  var SOURCES = [
+    function(){ return 'market.json?t=' + Date.now() + '&n=' + (++tick); },
+    function(){ return 'https://raw.githubusercontent.com/fengctl/market-daily/main/market.json?t=' + Date.now(); }
+  ];
+  var RETRY = 3, GAP = 1500, TIMEOUT = 5000;
 
-  function load(){
-    tick++;
-    sec = 0;
-    el('prog').style.width = '0%';
-    var url = 'market.json?t=' + Date.now() + '&n=' + tick;
-    fetch(url, {cache:'no-store'})
-      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function(d){ render(d); })
-      .catch(function(){
-        // 取不到 market.json（例如在预览环境里打开）就退回内置快照，并明确标注非实时
-        render(SNAPSHOT);
-        var dot2 = el('liveDot'); dot2.className = 'dot off';
-        el('liveTxt').textContent = '快照 · 非实时';
-        el('footNote').innerHTML = '未取到 <code>market.json</code>，当前显示内置快照（2026-12-29 14:34）';
-      });
+  function fetchJson(u){
+    var ctl = new AbortController();
+    var to = setTimeout(function(){ ctl.abort(); }, TIMEOUT);
+    return fetch(u, {cache:'no-store', signal: ctl.signal}).then(function(r){
+      clearTimeout(to);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }, function(e){ clearTimeout(to); throw e; });
   }
+  function sleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
+  function todayBJ(){
+    try { return new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Shanghai'}); }
+    catch (e) { return new Date().toISOString().slice(0, 10); }
+  }
+  function renderAuto(d){
+    var qd = d.quote_date || String(d.updated || '').slice(0, 10);
+    render(d, qd === todayBJ() ? 'live' : 'stale');
+  }
+
+  // rounds 轮 × 每个源 1 次；失败间隔 GAP
+  async function trySources(rounds, errs){
+    for (var k = 0; k < rounds; k++){
+      for (var i = 0; i < SOURCES.length; i++){
+        try { return await fetchJson(SOURCES[i]()); }
+        catch (e) { errs.push('第' + (k + 1) + '轮 源' + (i + 1) + ': ' + (e && e.message ? e.message : e)); }
+      }
+      if (k < rounds - 1) await sleep(GAP);
+    }
+    return null;
+  }
+
+  async function load(){
+    if (loading) return;
+    loading = true;
+    var errs = [];
+    try {
+      // 第一轮只各试一次：拿不到就立刻亮明「取数失败 + 最后成功时间」，不让人对着空白猜
+      var got = await trySources(1, errs);
+      if (got) { renderAuto(got); return; }
+      render(SNAPSHOT, 'snap');
+      if (window.console && console.warn) console.warn('[market] 第一轮取数失败，转入重试：', errs.join(' | '));
+      // 继续在后台补两轮重试；能拿到就切回真实值
+      got = await trySources(RETRY - 1, errs);
+      if (got) renderAuto(got);
+      else if (window.console && console.warn) console.warn('[market] 全部重试失败：', errs.join(' | '));
+    } finally {
+      loading = false;
+    }
+  }
+
   load();
   setInterval(load, REFRESH);
   document.addEventListener('visibilitychange', function(){
