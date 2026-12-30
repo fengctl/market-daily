@@ -1,7 +1,7 @@
 {
- "at": "2026-12-30 11:35",
+ "at": "2026-12-30 15:20",
  "ok": false,
- "phase": "noon",
+ "phase": "close",
  "reason": "日志: 命中 3 行：market_cron.log: [push] gold_7d.json 已提交 4014d89f",
  "checks": {
   "data": true,
