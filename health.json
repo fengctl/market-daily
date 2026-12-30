@@ -1,8 +1,8 @@
 {
- "at": "2026-12-30 15:20",
+ "at": "2026-12-30 17:47",
  "ok": false,
- "phase": "close",
- "reason": "日志: 命中 3 行：market_cron.log: [push] gold_7d.json 已提交 4014d89f",
+ "phase": "afterclose",
+ "reason": "日志: 命中 1 行：market_push_20261230.log: 2026-12-30 10:07:31 [10:07:31] ERROR http://10.255.255.1/smoke.json -> TIMEOUT 无应答 (阈值=10000ms, 实等=10115ms, re",
  "checks": {
   "data": true,
   "page": true,
