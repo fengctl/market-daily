@@ -1,0 +1,14 @@
+{
+ "at": "2026-12-30 09:46",
+ "ok": true,
+ "phase": "intraday",
+ "reason": "",
+ "checks": {
+  "data": true,
+  "page": true,
+  "log": true,
+  "token": true
+ },
+ "actions": [],
+ "source": "树莓派 check_market.py"
+}
