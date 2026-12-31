@@ -1,7 +1,7 @@
 {
- "at": "2026-12-30 17:48",
+ "at": "2026-12-31 09:35",
  "ok": true,
- "phase": "afterclose",
+ "phase": "intraday",
  "reason": "",
  "checks": {
   "data": true,
