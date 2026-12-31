@@ -1,26 +1,26 @@
 {
- "gold": 767.1,
- "gold_ts": "2026-12-31 14:15",
+ "gold": 767.19,
+ "gold_ts": "2026-12-31 14:30",
  "gold_stale": false,
  "gold_src": "新浪 gds_AUTD 黄金T+D",
- "intl_gold_usd_oz": 3566.1,
- "intl_gold_usd_oz_ts": "2026-12-31 14:15",
+ "intl_gold_usd_oz": 3566.06,
+ "intl_gold_usd_oz_ts": "2026-12-31 14:30",
  "intl_gold_usd_oz_stale": false,
  "intl_gold_usd_oz_src": "新浪 hf_XAU 伦敦金",
- "intl_silver_usd_oz": 42.0,
- "intl_silver_usd_oz_ts": "2026-12-31 14:15",
+ "intl_silver_usd_oz": 41.99,
+ "intl_silver_usd_oz_ts": "2026-12-31 14:30",
  "intl_silver_usd_oz_stale": false,
  "intl_silver_usd_oz_src": "新浪 hf_XAG 伦敦银",
- "fx": 6.6652,
- "fx_ts": "2026-12-31 14:15",
+ "fx": 6.6654,
+ "fx_ts": "2026-12-31 14:30",
  "fx_stale": false,
  "fx_src": "新浪 fx_susdcny",
  "silver": 9.0,
- "silver_ts": "2026-12-31 14:15",
+ "silver_ts": "2026-12-31 14:30",
  "silver_stale": false,
  "silver_src": "国际银价×汇率折算",
- "gold_au": 768.26,
- "gold_au_ts": "2026-12-31 14:15",
+ "gold_au": 768.34,
+ "gold_au_ts": "2026-12-31 14:30",
  "gold_au_stale": false,
  "oil92": 7.81,
  "oil92_ts": "2026-12-31 09:30",
@@ -45,11 +45,11 @@
  "bar_note": "银行金条挂牌价暂无公开接口，取到即填（当前 null）",
  "lpr_note": "LPR 暂无公开接口，取到即填（当前 null）",
  "quote_date": "2026-12-31",
- "quote_time": "14:15:01",
- "updated": "2026-12-31 14:15",
- "updated_at": "2026-12-31 14:15",
+ "quote_time": "14:30:02",
+ "updated": "2026-12-31 14:30",
+ "updated_at": "2026-12-31 14:30",
  "data_date": "2026-12-31",
- "data_time": "14:15",
+ "data_time": "14:30",
  "snapshot": "intraday",
  "snap_at": 1798596048.622008,
  "source": "树莓派抓取 · 新浪行情 + 汽车之家油价",
@@ -57,31 +57,31 @@
  "errors": [],
  "field_state": {
   "gold": {
-   "ts": "2026-12-31 14:15",
+   "ts": "2026-12-31 14:30",
    "stale": false,
    "reason": null,
    "src": "新浪 gds_AUTD 黄金T+D"
   },
   "intl_gold_usd_oz": {
-   "ts": "2026-12-31 14:15",
+   "ts": "2026-12-31 14:30",
    "stale": false,
    "reason": null,
    "src": "新浪 hf_XAU 伦敦金"
   },
   "intl_silver_usd_oz": {
-   "ts": "2026-12-31 14:15",
+   "ts": "2026-12-31 14:30",
    "stale": false,
    "reason": null,
    "src": "新浪 hf_XAG 伦敦银"
   },
   "fx": {
-   "ts": "2026-12-31 14:15",
+   "ts": "2026-12-31 14:30",
    "stale": false,
    "reason": null,
    "src": "新浪 fx_susdcny"
   },
   "silver": {
-   "ts": "2026-12-31 14:15",
+   "ts": "2026-12-31 14:30",
    "stale": false,
    "reason": null,
    "src": "国际银价×汇率折算"
@@ -105,18 +105,18 @@
    "src": ""
   }
  },
- "last_ok": "2026-12-31 14:15",
+ "last_ok": "2026-12-31 14:30",
  "ok": true,
  "quote": {
-  "gold_td": 767.1,
-  "gold_au": 768.26,
+  "gold_td": 767.19,
+  "gold_au": 768.34,
   "silver_cny": 9.0,
-  "fx": 6.6652,
-  "xau": 3566.1,
-  "xag": 42.0,
+  "fx": 6.6654,
+  "xau": 3566.06,
+  "xag": 41.99,
   "oil92": 7.81,
   "gold_bar": null,
-  "updated": "2026-12-31 14:15"
+  "updated": "2026-12-31 14:30"
  },
  "close_date": "2026-12-30"
 }
