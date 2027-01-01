@@ -1,13 +1,13 @@
 {
- "at": "2027-01-01 11:35",
- "ok": true,
- "phase": "noon",
- "reason": "",
+ "at": "2027-01-01 15:20",
+ "ok": false,
+ "phase": "close",
+ "reason": "凭据: GET /repos/fengctl/market-daily 失败：<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of ",
  "checks": {
   "data": true,
   "page": true,
   "log": true,
-  "token": true
+  "token": false
  },
  "actions": [],
  "source": "树莓派 check_market.py"
